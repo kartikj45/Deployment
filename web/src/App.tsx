@@ -217,6 +217,7 @@ export function App() {
     gitRepoUrl: '',
     gitToken: '',
     mainBranch: 'main',
+    template: 'TWO_DEV' as 'TWO_DEV' | 'FOUR_ENV',
   });
   const [pipeMsg, setPipeMsg] = useState<string | null>(null);
 
@@ -412,23 +413,46 @@ export function App() {
     e.preventDefault();
     setPipeMsg(null);
     try {
+      const mainBr = pipeForm.mainBranch || 'main';
+      const isTwoDev = pipeForm.template === 'TWO_DEV';
+      const environments = isTwoDev
+        ? [
+            { name: 'Dev Org 1', envType: 'DEV', gitBranch: 'env/dev1', posX: 80, posY: 130 },
+            { name: 'Dev Org 2 (Target)', envType: 'PROD', gitBranch: mainBr, posX: 480, posY: 130 },
+          ]
+        : [
+            { name: 'Dev 1', envType: 'DEV', gitBranch: 'env/dev1', posX: 40, posY: 120 },
+            { name: 'INT', envType: 'INT', gitBranch: 'env/int', posX: 340, posY: 120 },
+            { name: 'UAT', envType: 'UAT', gitBranch: 'env/uat', posX: 640, posY: 120 },
+            { name: 'Production', envType: 'PROD', gitBranch: mainBr, posX: 940, posY: 120 },
+          ];
+      const connections = isTwoDev
+        ? [{ sourceEnvName: 'Dev Org 1', targetEnvName: 'Dev Org 2 (Target)', testLevel: 'NoTestRun' }]
+        : [
+            { sourceEnvName: 'Dev 1', targetEnvName: 'INT', testLevel: 'NoTestRun' },
+            { sourceEnvName: 'INT', targetEnvName: 'UAT', testLevel: 'RunLocalTests' },
+            { sourceEnvName: 'UAT', targetEnvName: 'Production', testLevel: 'RunLocalTests' },
+          ];
+
       const res = await api.createPipeline({
-        ...pipeForm,
-        environments: [
-          { name: 'Dev 1', envType: 'DEV', gitBranch: 'env/dev1', posX: 40, posY: 120 },
-          { name: 'INT', envType: 'INT', gitBranch: 'env/int', posX: 340, posY: 120 },
-          { name: 'UAT', envType: 'UAT', gitBranch: 'env/uat', posX: 640, posY: 120 },
-          { name: 'Production', envType: 'PROD', gitBranch: pipeForm.mainBranch || 'main', posX: 940, posY: 120 },
-        ],
-        connections: [
-          { sourceEnvName: 'Dev 1', targetEnvName: 'INT', testLevel: 'NoTestRun' },
-          { sourceEnvName: 'INT', targetEnvName: 'UAT', testLevel: 'RunLocalTests' },
-          { sourceEnvName: 'UAT', targetEnvName: 'Production', testLevel: 'RunLocalTests' },
-        ],
+        name: pipeForm.name,
+        gitProvider: pipeForm.gitProvider,
+        gitRepoUrl: pipeForm.gitRepoUrl,
+        gitToken: pipeForm.gitToken,
+        mainBranch: mainBr,
+        environments,
+        connections,
       });
       setSelectedPipelineId(res.id);
       setPipeMsg('Pipeline created & Git branches initialized!');
-      setPipeForm({ name: '', gitProvider: 'GITHUB', gitRepoUrl: '', gitToken: '', mainBranch: 'main' });
+      setPipeForm({
+        name: '',
+        gitProvider: 'GITHUB',
+        gitRepoUrl: '',
+        gitToken: '',
+        mainBranch: 'main',
+        template: 'TWO_DEV',
+      });
       await loadAll();
       navigate(`/pipeline?pipeline=${encodeURIComponent(res.id)}`);
     } catch (err) {
@@ -1261,6 +1285,16 @@ export function App() {
                   onChange={(e) => setPipeForm({ ...pipeForm, name: e.target.value })}
                   className="w-full rounded border border-[#DDDBDA] bg-white px-3 py-2 text-xs text-[#181818]"
                 />
+                <select
+                  value={pipeForm.template}
+                  onChange={(e) =>
+                    setPipeForm({ ...pipeForm, template: e.target.value as 'TWO_DEV' | 'FOUR_ENV' })
+                  }
+                  className="w-full rounded border border-[#DDDBDA] bg-white px-3 py-2 text-xs font-semibold text-[#181818]"
+                >
+                  <option value="TWO_DEV">2 Orgs: Dev Org 1 → Dev Org 2 (Target) — Free Dev Orgs</option>
+                  <option value="FOUR_ENV">4 Orgs: Dev 1 → INT → UAT → Production</option>
+                </select>
                 <div className="grid grid-cols-2 gap-3">
                   <select
                     value={pipeForm.gitProvider}

@@ -4,15 +4,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+COPY package.json ./
 COPY server/package.json ./server/
 COPY web/package.json ./web/
 
-RUN npm ci
+# Resolve Linux native optional deps (Rollup/Tailwind/LightningCSS) and devDependencies cleanly
+RUN NODE_ENV=development npm install --no-audit --no-fund
 
 COPY . .
 
-RUN npm run build
+RUN rm -f web/tsconfig.tsbuildinfo server/tsconfig.tsbuildinfo && npm run build
 
 ENV NODE_ENV=production
 ENV PORT=4000

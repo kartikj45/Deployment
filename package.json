@@ -1,0 +1,17 @@
+{
+  "name": "copado-git-devops",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Copado-like Salesforce DevOps & Release Management platform powered by Git branch combinations",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev:server": "npm --workspace=server run dev",
+    "dev:web": "npm --workspace=web run dev",
+    "start": "npm --workspace=server run start",
+    "build": "npm --workspace=server run build && npm --workspace=web run build",
+    "test": "npm --workspace=server test"
+  }
+}

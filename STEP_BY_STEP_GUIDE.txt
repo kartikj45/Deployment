@@ -1,0 +1,229 @@
+================================================================================
+COPADOGIT — COMPLETE STEP-BY-STEP GUIDE (FROM START TO PRODUCTION)
+Workspace Folder: C:\Users\karti\Pictures\Deployment
+================================================================================
+
+This guide walks you through everything from starting the app, testing the
+built-in demo, connecting your real GitHub/GitLab/Bitbucket repository,
+connecting your real Salesforce Orgs, and running daily deployments just like
+Copado.
+
+--------------------------------------------------------------------------------
+PART 1: HOW TO START & OPEN THE TOOL
+--------------------------------------------------------------------------------
+Note: The server is already started for you right now. Use these steps anytime
+you restart your PC or want to start it manually.
+
+Step 1: Open PowerShell (or Command Prompt).
+Step 2: Go to your project folder:
+        cd C:\Users\karti\Pictures\Deployment
+
+Step 3: (Only needed if you made code edits) Build the project:
+        npm run build
+
+Step 4: Start the CopadoGit server:
+        npm start
+        You should see: "CopadoGit server listening on http://localhost:4000"
+
+Step 5: Open your web browser (Chrome/Edge) and go to:
+        http://localhost:4000
+
+(Keep that PowerShell window open while you use the tool.)
+
+--------------------------------------------------------------------------------
+PART 2: TRY THE BUILT-IN DEMO FIRST (NO CREDENTIALS NEEDED)
+--------------------------------------------------------------------------------
+When you open http://localhost:4000, a sample "Core Salesforce Release Pipeline"
+is already loaded with 5 demo orgs (Dev 1, Dev 2, INT, UAT, Production) and
+two ready User Stories (US-101 and US-102).
+
+Step 1: Look at the "Pipeline Manager" tab.
+        You will see:
+          Dev 1 (env/dev1) ----\
+                                ---> INT (env/int) ---> UAT (env/uat) ---> Production (main)
+          Dev 2 (env/dev2) ----/
+
+Step 2: Click the "Promote (1)" button on the arrow between Dev 1 and INT
+        (or click the "New Promotion" button at the top right).
+
+Step 3: In the "Create Promotion" popup:
+        - Source Environment: Dev 1 (env/dev1)
+        - Target Environment: INT (env/int)
+        - Check BOTH US-101 (feature/US-101) and US-102 (feature/US-102)
+          (or test with 1 first; checking both demonstrates conflict resolution).
+        - Click "Create & Build Promotion Branch".
+
+Step 4: Watch what happens in the Promotion detail popup:
+        - The worker creates a new branch "promotion/P-0001-int" from "env/int".
+        - It merges feature/US-101, then merges feature/US-102.
+        - Non-overlapping XML changes in Admin.profile-meta.xml and
+          CustomLabels.labels-meta.xml are AUTO-RESOLVED by the Semantic XML
+          Merge engine.
+        - If AccountService.cls was edited in both US-101 and US-102 on the
+          same method, status becomes "CONFLICT" and a yellow banner appears.
+
+Step 5: Resolve the conflict online (if status is CONFLICT):
+        - Click "Resolve Conflicts Online".
+        - Left side shows conflicted files. Top-left is OURS, top-right is
+          THEIRS, and bottom editor is the editable RESOLVED OUTPUT.
+        - Click "Use Ours", "Use Theirs", or edit the bottom code to combine
+          both changes.
+        - Click "Mark Resolved".
+        - Click "Commit Resolutions & Resume Promotion".
+
+Step 6: Inspect the Git Delta Package:
+        - Once merged, scroll to "Git Delta Package".
+        - Click the tabs "Components", "package.xml", and (if files were
+          deleted) "destructiveChangesPost.xml".
+        - Only changed/added/deleted files between env/int and the promotion
+          branch are included.
+
+Step 7: Validate & Deploy:
+        - Click "Validate Only (Dry-Run)" to test without saving to the org.
+        - Click "Deploy to INT & Merge Git Branch" to deploy and merge
+          promotion/P-0001-int into env/int.
+        - Now US-101 and US-102 move to INT, and you can promote INT -> UAT!
+
+Step 8: Test Back-Promotion (Syncing Dev 2):
+        - After promoting US-101 from Dev 1 -> INT, look at the arrow between
+          Dev 2 and INT. You will see "Back-Promote (1)".
+        - Click "Back-Promote (1)" to merge US-101 down into Dev 2 so Dev 2
+          does not drift behind INT.
+
+(You can click "Reset Demo" in the top bar anytime to reset the sample repo.)
+
+--------------------------------------------------------------------------------
+PART 3: CONNECT YOUR REAL GIT REPOSITORY (GITHUB EXAMPLE)
+--------------------------------------------------------------------------------
+When you are ready to use your real Salesforce Git repository instead of the
+local demo repo:
+
+Step 1: Create or pick a GitHub repository for your Salesforce SFDX project
+        (it can be empty or already contain force-app/main/default and
+        sfdx-project.json).
+        Copy its HTTPS URL, for example:
+        https://github.com/your-username/your-salesforce-repo.git
+
+Step 2: Generate a GitHub Personal Access Token (PAT):
+        1. Log in to GitHub.
+        2. Click your profile picture (top right) -> Settings.
+        3. Scroll down on the left sidebar -> Developer settings.
+        4. Click "Personal access tokens" -> "Fine-grained tokens"
+           (or "Tokens (classic)").
+        5. Click "Generate new token".
+        6. Select your Salesforce repository (or All repositories).
+        7. Under Permissions -> Repository permissions -> set:
+           "Contents" = Read and write.
+        8. Click "Generate token" and COPY the token immediately.
+
+Step 3: Create the Pipeline in CopadoGit:
+        1. Open http://localhost:4000.
+        2. Click the "Orgs & Git Settings" tab.
+        3. Under "Connect Git Repository Pipeline":
+           - Pipeline Name: e.g. My Company Salesforce
+           - Provider: GitHub (or GitLab / Bitbucket)
+           - Main branch: main (or master if your repo uses master)
+           - Git Repo URL: paste https://github.com/your-username/your-salesforce-repo.git
+           - Git Personal Access Token (PAT): paste your token
+        4. Click "Create Pipeline & Initialize Git Branches".
+        5. CopadoGit clones the repo and automatically ensures main, env/dev1,
+           env/int, and env/uat branches exist on GitHub.
+
+--------------------------------------------------------------------------------
+PART 4: CONNECT YOUR REAL SALESFORCE ORGS
+--------------------------------------------------------------------------------
+You need to connect your Salesforce Orgs (Dev Sandbox, INT Sandbox, UAT Sandbox,
+Production) so CopadoGit can retrieve metadata from Dev and deploy to INT/UAT/Prod.
+
+OPTION A (Recommended): Using Salesforce CLI (sf) SFDX Auth URL
+--------------------------------------------------------------
+Step 1: Log in to your org using Salesforce CLI in PowerShell:
+        For a Sandbox:
+          sf org login web --alias dev1 --instance-url https://test.salesforce.com
+        For Production or Developer Edition:
+          sf org login web --alias prod --instance-url https://login.salesforce.com
+        (A browser window opens; log in with your Salesforce username/password.)
+
+Step 2: Get the SFDX Auth URL for that org:
+        sf org display --target-org dev1 --verbose --json
+
+Step 3: In the output JSON, look for the field "sfdxAuthUrl".
+        It looks like:
+        force://PlatformCLI::5Aep861...@your-domain.sandbox.my.salesforce.com
+        Copy that entire string.
+
+Step 4: In CopadoGit (http://localhost:4000) -> "Orgs & Git Settings" tab:
+        - Org Alias: Dev 1 Sandbox
+        - Org Type: Sandbox (or Production / Developer Edition)
+        - Auth Method: SFDX Auth URL (force://...)
+        - Paste the force://... string.
+        - Click "Connect & Verify Org".
+        You should see status: CONNECTED.
+
+OPTION B: Using Username + Password + Security Token
+----------------------------------------------------
+Step 1: Get your Salesforce Security Token:
+        In Salesforce Setup -> Personal Information -> Reset My Security Token.
+        Check your email for the token.
+
+Step 2: In CopadoGit -> "Orgs & Git Settings" tab:
+        - Org Alias: e.g. Dev 1 Sandbox
+        - Org Type: Sandbox / Developer Edition / Production
+        - Auth Method: Username + Password + Security Token
+        - Enter Username, Password, and Security Token.
+        - Click "Connect & Verify Org".
+
+(Important: Link your real Orgs to your Pipeline Environments when creating a
+pipeline, or keep them ready in the Orgs list. Note: In the current version,
+the "Connect Git Repository Pipeline" form creates Dev 1, INT, UAT, Production
+branches; after connecting your orgs, if you want to link an existing pipeline's
+environment to a specific Org ID via SQLite/API, you can ask me or I can add an
+"Edit Environment Org" dropdown in the UI for you!)
+
+--------------------------------------------------------------------------------
+PART 5: DAILY RELEASE WORKFLOW (HOW DEVELOPERS & RELEASE MANAGERS USE IT)
+--------------------------------------------------------------------------------
+1. CREATE A USER STORY
+   - Go to "Pipeline Manager" -> click "+ Story" on Dev 1 (or "User Stories"
+     tab -> "Create User Story").
+   - Enter Story Key (e.g. US-205) and Title.
+   - CopadoGit assigns branch "feature/US-205" (always cut from "main").
+
+2. DEVELOP IN SALESFORCE & COMMIT TO USER STORY
+   - Build your Apex Class / Flow / Custom Field / LWC in your Dev 1 Sandbox.
+   - In CopadoGit -> "User Stories" tab -> click "Commit Changes" on US-205.
+   - Under "Retrieve from Salesforce Org", search and check the metadata items
+     you changed, enter a commit message, and click "Commit to Feature Branch".
+   - (Or use "Direct SFDX File / Deletion" to add/edit files or mark deleted
+     components so destructiveChangesPost.xml is generated automatically.)
+
+3. PROMOTE SELECTED STORIES TO INT / UAT / PRODUCTION
+   - Go to "Pipeline Manager" -> click "Promote" on the arrow (e.g. Dev 1 -> INT).
+   - Select ONLY the User Stories ready for testing and set their merge order.
+   - Click "Create & Build Promotion Branch".
+   - CopadoGit creates "promotion/P-XXXX-int" off "env/int", merges each
+     selected feature branch, auto-merges XML profiles/labels, and pauses if
+     any manual code conflict needs resolution in Monaco Editor.
+
+4. VALIDATE & DEPLOY DELTA
+   - Review the auto-generated "package.xml" and "destructiveChangesPost.xml".
+   - Click "Validate Only (Dry-Run)" (recommended for UAT/Production).
+   - Click "Deploy to <Target> & Merge Git Branch".
+   - ONLY if Salesforce deployment succeeds does CopadoGit merge the promotion
+     branch into the target environment Git branch ("env/int", "env/uat", or
+     "main") and advance the User Stories to that environment.
+
+5. BACK-PROMOTE TO KEEP SANDBOXES IN SYNC
+   - Whenever a lower sandbox (e.g. Dev 2) falls behind INT/UAT/Prod, click
+     "Back-Promote" on the pipeline arrow to pull deployed stories back down
+     into Dev 2.
+
+--------------------------------------------------------------------------------
+USEFUL COMMANDS REFERENCE
+--------------------------------------------------------------------------------
+Start server:        npm start
+Build server + UI:   npm run build
+Run automated tests: npm test
+App URL:             http://localhost:4000
+Database file:       C:\Users\karti\Pictures\Deployment\server\data\copado_git.db
+================================================================================

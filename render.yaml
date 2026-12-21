@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: odapoc-release-manager
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COPADO_DATA_DIR
+        value: /tmp/odapoc-data
+      - key: COPADO_MASTER_KEY
+        generateValue: true
+      - key: SF_OAUTH_CLIENT_ID
+        sync: false
+      - key: SF_OAUTH_CLIENT_SECRET
+        sync: false

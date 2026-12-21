@@ -220,6 +220,8 @@ export function App() {
     template: 'TWO_DEV' as 'TWO_DEV' | 'FOUR_ENV',
   });
   const [pipeMsg, setPipeMsg] = useState<string | null>(null);
+  const [pipeError, setPipeError] = useState<string | null>(null);
+  const [creatingPipeline, setCreatingPipeline] = useState(false);
 
   const selectedPipeline = pipelines.find((p) => p.id === selectedPipelineId) || pipelines[0];
 
@@ -411,14 +413,32 @@ export function App() {
 
   const handleCreatePipeline = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creatingPipeline) return;
     setPipeMsg(null);
+    setPipeError(null);
+    setCreatingPipeline(true);
     try {
       const mainBr = pipeForm.mainBranch || 'main';
       const isTwoDev = pipeForm.template === 'TWO_DEV';
+      const realOrgs = orgs.filter((o) => o.auth_method !== 'DEMO');
       const environments = isTwoDev
         ? [
-            { name: 'Dev Org 1', envType: 'DEV', gitBranch: 'env/dev1', posX: 80, posY: 130 },
-            { name: 'Dev Org 2 (Target)', envType: 'PROD', gitBranch: mainBr, posX: 480, posY: 130 },
+            {
+              name: 'Dev Org 1',
+              envType: 'DEV',
+              gitBranch: 'env/dev1',
+              orgId: realOrgs[0]?.id || undefined,
+              posX: 80,
+              posY: 130,
+            },
+            {
+              name: 'Dev Org 2 (Target)',
+              envType: 'PROD',
+              gitBranch: mainBr,
+              orgId: realOrgs[1]?.id || undefined,
+              posX: 480,
+              posY: 130,
+            },
           ]
         : [
             { name: 'Dev 1', envType: 'DEV', gitBranch: 'env/dev1', posX: 40, posY: 120 },
@@ -456,7 +476,9 @@ export function App() {
       await loadAll();
       navigate(`/pipeline?pipeline=${encodeURIComponent(res.id)}`);
     } catch (err) {
-      setPipeMsg(err instanceof Error ? err.message : String(err));
+      setPipeError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCreatingPipeline(false);
     }
   };
 
@@ -529,6 +551,14 @@ export function App() {
                 ))}
               </select>
             )}
+
+            <button
+              onClick={() => navigate('/settings')}
+              title="Create a new Git / Dev-to-Dev Pipeline"
+              className="inline-flex items-center gap-1 rounded border border-[#0176D3] bg-[#EEF4FF] px-2.5 py-1.5 text-xs font-semibold text-[#014486] hover:bg-[#DDEAFF]"
+            >
+              <Plus className="h-3.5 w-3.5" /> New Pipeline
+            </button>
 
             {selectedPipeline && (
               <button
@@ -1334,11 +1364,17 @@ export function App() {
                 )}
                 <button
                   type="submit"
-                  className="rounded bg-[#2E844A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#226838]"
+                  disabled={creatingPipeline}
+                  className="rounded bg-[#2E844A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#226838] disabled:opacity-50"
                 >
-                  Create Pipeline & Initialize Git Branches
+                  {creatingPipeline ? 'Cloning Git Repo & Creating Pipeline...' : 'Create Pipeline & Initialize Git Branches'}
                 </button>
                 {pipeMsg && <div className="text-xs font-semibold text-[#2E844A]">{pipeMsg}</div>}
+                {pipeError && (
+                  <div className="rounded border border-[#BA0517]/30 bg-[#FEDED8]/50 p-2.5 text-xs font-semibold text-[#BA0517]">
+                    {pipeError}
+                  </div>
+                )}
               </form>
             </div>
           </div>
